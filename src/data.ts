@@ -4,7 +4,7 @@ import { safeLocalStorage } from './utils/safeStorage';
 export const QUESTIONS: Question[] = [
   {
     id: 'q1',
-    category: 'Enthousiasme',
+    category: 'Enthousiasm',
     text: 'Ik ben enthousiast over het werk dat ik doe voor mijn team'
   },
   {
@@ -39,7 +39,7 @@ export const QUESTIONS: Question[] = [
   },
   {
     id: 'q8',
-    category: 'Uithoudingsvermogen',
+    category: 'Uithoudings- vermogen',
     text: 'In mijn team kan ik een lange tijd doorgaan'
   }
 ];

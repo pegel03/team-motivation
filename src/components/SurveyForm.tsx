@@ -10,6 +10,7 @@ interface SurveyFormProps {
   allSubmissions: Submission[];
   onSubmissionSuccess: (updatedSubmissions: Submission[]) => void;
   isGlobalAdmin?: boolean;
+  onNavigateToDashboard?: () => void;
 }
 
 export default function SurveyForm({ 
@@ -17,7 +18,8 @@ export default function SurveyForm({
   userTeam, 
   allSubmissions, 
   onSubmissionSuccess,
-  isGlobalAdmin = false
+  isGlobalAdmin = false,
+  onNavigateToDashboard
 }: SurveyFormProps) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [isSkipped, setIsSkipped] = useState(false);
@@ -151,7 +153,18 @@ export default function SurveyForm({
           {isTeamAdmin && (
             <div className="pt-3">
               <p className="text-xs text-indigo-700 bg-indigo-50/70 border border-indigo-100 rounded-lg px-4 py-2 inline-block font-medium">
-                Tip: Als teambeheerder kunt u een nieuwe sessie met de hand starten op het <strong>Dashboard</strong> tabblad.
+                Tip: Als teambeheerder kunt u een nieuwe sessie met de hand starten op het{' '}
+                {onNavigateToDashboard ? (
+                  <button
+                    type="button"
+                    onClick={onNavigateToDashboard}
+                    className="font-bold underline text-indigo-800 hover:text-indigo-950 cursor-pointer focus:outline-none transition-colors"
+                  >
+                    Dashboard tabblad
+                  </button>
+                ) : (
+                  <strong>Dashboard tabblad</strong>
+                )}.
               </p>
             </div>
           )}

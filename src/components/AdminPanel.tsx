@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Team, Submission } from '../types';
 import { 
   Users, Plus, Trash2, Edit3, UserPlus, Link, Copy, Check, Shield, UserCheck, UserMinus, AlertCircle,
@@ -14,6 +14,9 @@ interface AdminPanelProps {
 }
 
 export default function AdminPanel({ teams, onTeamsUpdated, submissions }: AdminPanelProps) {
+  // Ref map to focus input fields after adding a member
+  const memberInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
   // CRUD states
   const [newTeamName, setNewTeamName] = useState('');
   const [editingTeamId, setEditingTeamId] = useState<string | null>(null);
@@ -104,6 +107,11 @@ export default function AdminPanel({ teams, onTeamsUpdated, submissions }: Admin
 
     saveTeamDoc(updatedTeam).catch(console.error);
     setNewMemberEmail({ ...newMemberEmail, [teamId]: '' });
+
+    // Return focus to input field
+    setTimeout(() => {
+      memberInputRefs.current[teamId]?.focus();
+    }, 50);
   };
 
   const handleRemoveMember = (teamId: string, email: string) => {
@@ -460,6 +468,7 @@ export default function AdminPanel({ teams, onTeamsUpdated, submissions }: Admin
                     {/* Add Member Email */}
                     <div className="flex gap-2">
                       <input
+                        ref={(el) => { memberInputRefs.current[team.id] = el; }}
                         id={`add-member-input-${team.id}`}
                         type="email"
                         placeholder="collega@mail.com"

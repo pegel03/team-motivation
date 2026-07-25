@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, LogIn, Mail, ShieldAlert, CheckCircle, Info } from 'lucide-react';
+import { User, LogIn, Mail, ShieldAlert, CheckCircle, Info, Eye, EyeOff } from 'lucide-react';
 import { loginWithEmailAndRealPassword, registerWithEmailAndRealPassword, sendPasswordReset, saveUserDoc, logoutUser, checkAndRestoreUserAccess } from '../firestoreService';
 import { doc, getDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../firebase';
@@ -16,6 +16,7 @@ export default function LoginForm({ onLoginSuccess }: LoginFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const validateDomain = (emailVal: string): boolean => {
     const trimmed = emailVal.toLowerCase().trim();
@@ -225,6 +226,7 @@ export default function LoginForm({ onLoginSuccess }: LoginFormProps) {
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-slate-50 hover:bg-slate-50/50 focus:bg-white border border-slate-200 rounded-lg py-2 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all font-sans"
                 required
+                tabIndex={1}
               />
             </div>
             <p className="text-[10px] text-slate-400 mt-1">
@@ -245,35 +247,49 @@ export default function LoginForm({ onLoginSuccess }: LoginFormProps) {
                 onChange={(e) => setName(e.target.value)}
                 className="w-full bg-slate-50 hover:bg-slate-50/50 focus:bg-white border border-slate-200 rounded-lg py-2 px-4 text-sm text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all font-sans"
                 required={isRegister}
+                tabIndex={2}
               />
             </div>
           )}
 
-          <div>
+          <div className="relative">
             <div className="flex justify-between items-center mb-1.5">
               <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wide">
                 Wachtwoord
               </label>
-              {!isRegister && (
-                <button
-                  type="button"
-                  id="forgot-password-btn"
-                  onClick={handleForgotPassword}
-                  className="text-[10px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer transition-colors"
-                >
-                  Wachtwoord vergeten?
-                </button>
-              )}
             </div>
-            <input
-              id="login-password-input"
-              type="password"
-              placeholder={isRegister ? "Kies een veilig wachtwoord" : "Voer uw wachtwoord in"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-slate-50 hover:bg-slate-50/50 focus:bg-white border border-slate-200 rounded-lg py-2 px-4 text-sm text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all font-sans font-mono"
-              required
-            />
+            <div className="relative">
+              <input
+                id="login-password-input"
+                type={showPassword ? "text" : "password"}
+                placeholder={isRegister ? "Kies een veilig wachtwoord" : "Voer uw wachtwoord in"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-slate-50 hover:bg-slate-50/50 focus:bg-white border border-slate-200 rounded-lg py-2 pl-4 pr-10 text-sm text-slate-800 placeholder-slate-400 outline-none focus:ring-2 focus:ring-indigo-600/20 focus:border-indigo-600 transition-all font-sans font-mono"
+                required
+                tabIndex={isRegister ? 3 : 2}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 focus:outline-none flex items-center justify-center cursor-pointer"
+                title={showPassword ? "Verberg wachtwoord" : "Toon wachtwoord"}
+                tabIndex={isRegister ? 5 : 4}
+              >
+                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+            </div>
+            {!isRegister && (
+              <button
+                type="button"
+                id="forgot-password-btn"
+                onClick={handleForgotPassword}
+                className="absolute right-0 top-0.5 text-[10px] text-indigo-600 hover:text-indigo-800 font-medium cursor-pointer transition-colors"
+                tabIndex={5}
+              >
+                Wachtwoord vergeten?
+              </button>
+            )}
           </div>
 
           <button
@@ -281,6 +297,7 @@ export default function LoginForm({ onLoginSuccess }: LoginFormProps) {
             type="submit"
             disabled={isLoading}
             className="w-full bg-indigo-600 border border-indigo-700 text-white py-2.5 px-4 rounded-lg font-semibold text-sm hover:bg-indigo-700 cursor-pointer shadow-md transition-all flex items-center justify-center gap-2 disabled:bg-slate-400 disabled:border-slate-350 disabled:cursor-not-allowed"
+            tabIndex={isRegister ? 4 : 3}
           >
             <LogIn size={16} />
             <span>{isLoading ? 'Bezig...' : (isRegister ? 'Account Aanmaken' : 'Veilig Inloggen')}</span>

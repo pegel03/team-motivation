@@ -18,29 +18,29 @@
   --color-slate-900: #f0fdfa;     /* Brightest titles (near-white mint) */
 
   /* Sustainable Vibrant Mint/Emerald replacing the Indigo scale */
-  --color-indigo-50: #0d241f;     /* Tiny tinted notification backgrounds */
-  --color-indigo-100: #143d34;    /* Light tinted borders */
-  --color-indigo-200: #1c5246;    /* Soft focus states */
-  --color-indigo-300: #297463;
-  --color-indigo-400: #14b8a6;    /* Bright teal */
-  --color-indigo-500: #10b981;    /* Vibrant emerald mint */
-  --color-indigo-600: #059669;    /* Primary brand/action buttons */
-  --color-indigo-700: #34d399;    /* Bright active text / active tab highlight */
-  --color-indigo-800: #6ee7b7;    /* Light mint accent */
-  --color-indigo-900: #a7f3d0;    /* Muted pale mint */
-  --color-indigo-950: #ecfdf5;    /* High-contrast mint highlight text */
+  --color-indigo-50: #0a1815;     /* Tiny tinted notification backgrounds */
+  --color-indigo-100: #132c26;    /* Light tinted borders */
+  --color-indigo-200: #1d4239;    /* Soft focus states */
+  --color-indigo-300: #255247;
+  --color-indigo-400: #4da492;    /* Calmer teal */
+  --color-indigo-500: #3b7e70;    /* Muted emerald mint */
+  --color-indigo-600: #2f6558;    /* Muted spruce/sage brand color (exactly as requested!) */
+  --color-indigo-700: #3f8776;    /* Slightly lighter spruce for active text / hover highlight */
+  --color-indigo-800: #71b8a9;    /* Calm mint accent */
+  --color-indigo-900: #a8cfc6;    /* Muted pale mint */
+  --color-indigo-950: #e2f2ee;    /* High-contrast mint highlight text */
 
   /* Modern Eco-emerald palette for success states */
-  --color-emerald-50: #0e2a22;
-  --color-emerald-100: #153d31;
-  --color-emerald-200: #1c4d3f;
-  --color-emerald-300: #2b7762;
-  --color-emerald-400: #34d399;
-  --color-emerald-500: #10b981;
-  --color-emerald-600: #059669;
-  --color-emerald-700: #047857;
-  --color-emerald-800: #065f46;
-  --color-emerald-950: #022c22;
+  --color-emerald-50: #091a15;
+  --color-emerald-100: #123027;
+  --color-emerald-200: #1a4538;
+  --color-emerald-300: #235c4a;
+  --color-emerald-400: #3fb08d;
+  --color-emerald-500: #2f9474;
+  --color-emerald-600: #247d61;
+  --color-emerald-700: #1d644d;
+  --color-emerald-800: #154c3a;
+  --color-emerald-950: #0a241c;
 
   /* Terra-Cotta / Rose for warning & failing scores */
   --color-rose-50: #2d1618;
@@ -76,26 +76,74 @@ body {
   background-color: #0f1c1a !important;
 }
 
-/* Input elements: ensure dropdown select options have deep forest backgrounds and crisp mint text */
-select, option, input, textarea {
-  background-color: #0f1c1a;
-  color: #daf0eb;
+/* Input elements: ensure dropdown select options, inputs, and textareas are highly visible before focus */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+input[type="number"],
+select,
+textarea {
+  background-color: #12211e !important; /* Lighter than card background (#0f1c1a) so they stand out and are clearly visible */
+  border: 1px solid #335d54 !important; /* Lighter, highly visible spruce-sage border instead of faint dark borders */
+  color: #daf0eb !important;
+  transition: all 0.2s ease-in-out;
 }
 
-/* Custom modern scrollbars */
+/* Ensure dropdown options remain readable and keep their background */
+option {
+  background-color: #12211e !important;
+  color: #daf0eb !important;
+}
+
+/* Ensure placeholder text is readable but distinct */
+input::placeholder,
+textarea::placeholder {
+  color: #6d9c92 !important; /* Clear sage placeholder text */
+}
+
+/* Hover state for input elements */
+input[type="text"]:hover,
+input[type="email"]:hover,
+input[type="password"]:hover,
+input[type="search"]:hover,
+input[type="number"]:hover,
+select:hover,
+textarea:hover {
+  background-color: #162c28 !important;
+  border-color: #4a776e !important; /* Emphasize border on hover */
+}
+
+/* Focused state with bright border and elegant glow */
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="search"]:focus,
+input[type="number"]:focus,
+select:focus,
+textarea:focus {
+  background-color: #1b3430 !important;
+  border-color: #3f8776 !important; /* Bright active focus spruce/teal */
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(63, 135, 118, 0.3) !important;
+}
+
+/* Custom modern scrollbars - made highly visible */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: #0a1110;
+  background: #080f0e;
+  border-radius: 5px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1b2f2b;
-  border-radius: 4px;
+  background: #3b7e70; /* Clear sage/emerald-teal contrast */
+  border: 2px solid #080f0e; /* Elegant border spacing to float the thumb */
+  border-radius: 5px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #26433d;
+  background: #4da492; /* Brighter accent on hover */
 }
 
 /* Ensure that bright slate backgrounds (e.g. slate-900 which is #f0fdfa and slate-800 which is #daf0eb)

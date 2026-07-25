@@ -16,7 +16,7 @@ export default function Navigation({ currentUserEmail, userTeam, onLogout, isGlo
 
   return (
     <header id="main-nav-header" className="bg-white border-b border-slate-200 sticky top-0 z-40 font-sans shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 items-center">
           
           {/* Brand Logo & Identifier */}
@@ -27,7 +27,7 @@ export default function Navigation({ currentUserEmail, userTeam, onLogout, isGlo
             <div className="min-w-0">
               <h1 className="font-extrabold text-sm text-slate-900 leading-none tracking-tight flex items-center gap-1.5">
                 <span>TEAM PORTAAL</span>
-                <span className="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded-md font-mono font-bold leading-none tracking-normal">v1.2.0</span>
+                <span className="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded-md font-mono font-bold leading-none tracking-normal">v1.3.8</span>
               </h1>
               <span className="text-[10px] text-slate-400 font-semibold tracking-wide uppercase">
                 Enquête & Dashboard

@@ -80,6 +80,16 @@ export default function TeamDashboard({
     return s.sessionId === selectedSessionId;
   });
 
+  // Skipped submissions associated with the selected session
+  const currentSkippedSubmissions = teamSubmissions.filter(s => {
+    if (!s.isSkipped) return false;
+    if (selectedSessionId === 'legacy') {
+      return !s.sessionId;
+    }
+    return s.sessionId === selectedSessionId;
+  });
+  const currentSkippedCount = currentSkippedSubmissions.length;
+
   // Calculate scores for a set of submissions
   const calculateAverages = (subs: Submission[]) => {
     if (subs.length === 0) return { overall: 0, perQuestion: {} as Record<string, number> };
@@ -228,22 +238,36 @@ export default function TeamDashboard({
   };
 
   const getScoreColor = (score: number) => {
-    if (score >= 5.5) return 'bg-emerald-600';
-    if (score >= 4.0) return 'bg-amber-500';
-    return 'bg-rose-500';
+    if (score >= 5.0) return 'bg-emerald-600';
+    if (score >= 3.5) return 'bg-amber-500';
+    return 'bg-rose-600';
   };
 
   const getScoreTextColor = (score: number) => {
-    if (score >= 5.5) return 'text-emerald-700';
-    if (score >= 4.0) return 'text-amber-700';
+    if (score >= 5.0) return 'text-emerald-700';
+    if (score >= 3.5) return 'text-amber-700';
     return 'text-rose-700';
   };
 
   const getScoreBgColor = (score: number) => {
-    if (score >= 5.5) return 'bg-emerald-50';
-    if (score >= 4.0) return 'bg-amber-50';
+    if (score >= 5.0) return 'bg-emerald-50';
+    if (score >= 3.5) return 'bg-amber-50';
     return 'bg-rose-50';
   };
+
+  const formatSessionDate = (startDate: string, endDate?: string) => {
+    if (!endDate || startDate === endDate) {
+      return startDate;
+    }
+    return `${startDate} t/m ${endDate}`;
+  };
+
+  // Calculation for minimum submission requirement (> 50% of invited team members)
+  // When a team admin skips, they do not count in the number of invitees for this session
+  const rawTotalMembers = userTeam.memberEmails ? userTeam.memberEmails.length : 0;
+  const totalMembers = Math.max(0, rawTotalMembers - currentSkippedCount);
+  const minRequiredSubmissions = Math.floor(totalMembers / 2) + 1;
+  const hasMinSubmissions = totalMembers > 0 ? (currentSubmissions.length > (totalMembers / 2)) : false;
 
   // Fetch all unique sessions options
   const sortedSessions = [...sessions].reverse();
@@ -272,7 +296,8 @@ export default function TeamDashboard({
                     <span>Sessie is geopend op {sessions.find(s => s.id === activeSessionId)?.startDate}</span>
                   </div>
                   <p className="text-[11px] text-slate-500 leading-normal">
-                    Leden kunnen nu antwoorden insturen. Er zijn op dit moment <strong>{currentSubmissions.length} stemmen</strong> geactiveerd van de {userTeam.memberEmails.length} teamleden.
+                    Leden kunnen nu antwoorden insturen. Er zijn op dit moment <strong>{currentSubmissions.length} stemmen</strong> geactiveerd van de {totalMembers} {totalMembers === 1 ? 'genodigde' : 'genodigden'}
+                    {currentSkippedCount > 0 && ` (${currentSkippedCount} ${currentSkippedCount === 1 ? 'team-admin heeft' : 'team-admins hebben'} overgeslagen)`}.
                   </p>
                   <button
                     id="btn-close-session"
@@ -341,13 +366,24 @@ export default function TeamDashboard({
 
           {/* Selector view and Live sync control */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5">
-              <label htmlFor="session-select" className="text-xs font-semibold text-slate-500">Geselecteerde Sessie:</label>
+            <div className={`flex items-center gap-1.5 transition-opacity ${activeTab === 'history' ? 'opacity-60' : ''}`}>
+              <label 
+                htmlFor="session-select" 
+                className={`text-xs font-semibold ${activeTab === 'history' ? 'text-slate-400' : 'text-slate-500'}`}
+              >
+                Geselecteerde Sessie:
+              </label>
               <select
                 id="session-select"
+                disabled={activeTab === 'history'}
                 value={selectedSessionId}
                 onChange={(e) => handleSelectSessionManually(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-lg py-1.5 px-3 text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-600/10 cursor-pointer"
+                title={activeTab === 'history' ? 'Selectie is alleen van toepassing op "Resultaten van Sessie"' : undefined}
+                className={`border rounded-lg py-1.5 px-3 text-xs font-semibold outline-none transition-colors ${
+                  activeTab === 'history'
+                    ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                    : 'bg-slate-50 border-slate-200 text-slate-800 focus:ring-2 focus:ring-indigo-600/10 cursor-pointer'
+                }`}
               >
                 <option value="" disabled>-- Selecteer een optie --</option>
                 {activeSessionId && (
@@ -355,9 +391,9 @@ export default function TeamDashboard({
                     🟢 Actuele Open Sessie ({sessions.find(s => s.id === activeSessionId)?.startDate})
                   </option>
                 )}
-                {sessions.filter(s => !s.isActive).map(s => (
+                {sortedSessions.filter(s => !s.isActive).map(s => (
                   <option key={s.id} value={s.id}>
-                    Ronde: {s.startDate} {s.endDate ? `t/m ${s.endDate}` : ''}
+                    Ronde: {formatSessionDate(s.startDate, s.endDate)}
                   </option>
                 ))}
                 {hasLegacySubmissions && (
@@ -447,9 +483,29 @@ export default function TeamDashboard({
               </p>
               {activeSessionId === selectedSessionId && (
                 <div className="bg-white border border-amber-100 p-3 rounded-xl max-w-sm mx-auto text-xs font-semibold text-amber-700">
-                  Stemmen ingediend: {currentSubmissions.length} / {userTeam.memberEmails.length}
+                  Stemmen ingediend: {currentSubmissions.length} / {totalMembers}
+                  {currentSkippedCount > 0 && ` (${currentSkippedCount} overgeslagen)`}
                 </div>
               )}
+            </div>
+          ) : !hasMinSubmissions ? (
+            <div className="bg-amber-50/60 border border-amber-200 rounded-2xl p-8 text-center space-y-3 max-w-xl mx-auto shadow-sm">
+              <Users className="text-amber-600 mx-auto" size={36} />
+              <h3 className="font-bold text-slate-800 text-sm">Nog onvoldoende inzendingen ontvangen</h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Om de anonimiteit en betrouwbaarheid van de data te waarborgen, worden de resultaten op het team dashboard pas getoond zodra <strong>meer dan de helft</strong> van de teamleden de enquête heeft ingediend.
+              </p>
+              <div className="bg-white border border-amber-200 p-3.5 rounded-xl max-w-sm mx-auto text-xs font-semibold text-amber-800 shadow-xs">
+                Inzendingen: <span className="font-mono font-bold">{currentSubmissions.length}</span> van de <span className="font-mono font-bold">{totalMembers}</span> {totalMembers === 1 ? 'genodigde' : 'genodigden'}
+                {currentSkippedCount > 0 && (
+                  <span className="block text-[11px] font-normal text-slate-500 mt-0.5">
+                    ({currentSkippedCount} {currentSkippedCount === 1 ? 'team-admin heeft' : 'team-admins hebben'} de enquête overgeslagen)
+                  </span>
+                )}
+                <span className="block text-[11px] font-normal text-slate-500 mt-1">
+                  (Minimaal <span className="font-bold text-amber-700">{minRequiredSubmissions}</span> {minRequiredSubmissions === 1 ? 'inzending' : 'inzendingen'} vereist)
+                </span>
+              </div>
             </div>
           ) : (
             <>
@@ -482,7 +538,7 @@ export default function TeamDashboard({
                       </div>
                       <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                         <div 
-                          className="bg-indigo-600 h-full rounded-full transition-all duration-700"
+                          className={`h-full rounded-full transition-all duration-700 ${getScoreColor(currentAverages.overall)}`}
                           style={{ width: `${(currentAverages.overall / 7) * 100}%` }}
                         />
                       </div>
@@ -495,10 +551,15 @@ export default function TeamDashboard({
                   <div>
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Deelname ratio</span>
                     <h4 className="text-xl font-bold text-slate-800 mt-2">
-                      {currentSubmissions.length} / {userTeam.memberEmails.length}
+                      {currentSubmissions.length} / {totalMembers}
                     </h4>
                     <p className="text-xs text-slate-500 mt-1 leading-normal">
-                      Geldige unieke inzendingen van teamleden geregistreerd in dit meet-moment.
+                      Geldige unieke inzendingen van {totalMembers} genodigde {totalMembers === 1 ? 'teamlid' : 'teamleden'} geregistreerd in dit meet-moment.
+                      {currentSkippedCount > 0 && (
+                        <span className="block text-[10px] text-amber-600 font-medium mt-1">
+                          ({currentSkippedCount} {currentSkippedCount === 1 ? 'team-admin heeft' : 'team-admins hebben'} overgeslagen)
+                        </span>
+                      )}
                     </p>
                   </div>
 
@@ -544,7 +605,7 @@ export default function TeamDashboard({
                             </div>
                           </div>
 
-                          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                          <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
                             <div 
                               className={`h-full rounded-full transition-all duration-500 ${getScoreColor(qAvg)}`}
                               style={{ width: `${(qAvg / 7) * 100}%` }}
@@ -627,48 +688,74 @@ export default function TeamDashboard({
                 <p className="text-xs text-slate-500 font-medium">Er zijn nog geen eerdere sessies afgerond voor dit team.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-100">
-                <table className="w-full text-left text-xs text-slate-600 border-collapse">
+              <div className="w-full rounded-xl border border-slate-200/80 bg-white shadow-2xs overflow-hidden">
+                <table className="w-full text-left text-xs text-slate-600 border-collapse table-fixed">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-100 font-semibold text-slate-700">
-                      <th className="py-3 px-4">Sessie Datum</th>
-                      <th className="py-3 px-2 text-center">Inzendingen</th>
+                    <tr className="bg-slate-50/90 border-b border-slate-200 font-semibold text-slate-700">
+                      <th className="py-2.5 px-2.5 w-[15%] text-slate-800 font-bold tracking-wider text-[10px] align-middle">
+                        Sessie datum
+                      </th>
+                      <th className="py-2.5 px-1 w-[7%] text-center font-bold tracking-tight text-[10px] align-middle" title="Aantal unieke inzendingen">
+                        Inz.
+                      </th>
                       {QUESTIONS.map(q => (
-                        <th key={q.id} className="py-3 px-2 text-center tracking-tight truncate max-w-[100px]" title={q.text}>
+                        <th 
+                          key={q.id} 
+                          className="py-2.5 px-0.5 w-[8%] text-center align-middle font-bold text-[10px] text-slate-700 leading-tight tracking-tight break-words [word-break:break-word]" 
+                          title={`${q.category}: ${q.text}`}
+                        >
                           {q.category}
                         </th>
                       ))}
-                      <th className="py-3 px-4 text-center text-slate-900 bg-slate-100/50">Totaal Gemiddelde</th>
+                      <th className="py-2.5 px-1.5 w-[14%] text-center align-middle text-slate-900 bg-slate-100/70 font-bold tracking-tight text-[10px] leading-tight break-words">
+                        Totaal gemiddelde
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-600">
                     {/* Render completed sessions */}
-                    {sessions.filter(s => !s.isActive).map(s => {
+                    {sortedSessions.filter(s => !s.isActive).map(s => {
                       const sessSubs = teamSubmissions.filter(sub => sub.sessionId === s.id && !sub.isSkipped);
+                      const sessSkippedCount = teamSubmissions.filter(sub => sub.sessionId === s.id && sub.isSkipped).length;
+                      const sessTotalMembers = Math.max(0, rawTotalMembers - sessSkippedCount);
+                      const sessMinRequired = Math.floor(sessTotalMembers / 2) + 1;
                       const avgs = calculateAverages(sessSubs);
+                      const hasSessMinSubs = sessTotalMembers > 0 ? (sessSubs.length > (sessTotalMembers / 2)) : false;
                       
                       return (
                         <tr key={s.id} className="hover:bg-slate-50/50">
-                          <td className="py-3 px-4 font-semibold text-slate-800">
-                            Ronde: {s.startDate} {s.endDate ? `t/m ${s.endDate}` : ''}
+                          <td className="py-2.5 px-2.5 font-semibold text-slate-800 text-[11px] align-middle truncate" title={formatSessionDate(s.startDate, s.endDate)}>
+                            {formatSessionDate(s.startDate, s.endDate)}
                           </td>
-                          <td className="py-3 px-2 text-center text-slate-500 font-mono">
+                          <td className="py-2.5 px-1 text-center text-slate-500 font-mono text-xs align-middle" title={`${sessSubs.length} van de ${sessTotalMembers} genodigden`}>
                             {sessSubs.length}
                           </td>
                           {QUESTIONS.map(q => {
                             const score = avgs.perQuestion[q.id] || 0;
                             return (
-                              <td key={q.id} className="py-3 px-2 text-center font-mono">
-                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${getScoreTextColor(score)} ${getScoreBgColor(score)}`}>
-                                  {score || '-'}
-                                </span>
+                              <td key={q.id} className="py-2.5 px-0.5 text-center font-mono align-middle">
+                                {hasSessMinSubs ? (
+                                  <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${getScoreTextColor(score)} ${getScoreBgColor(score)}`}>
+                                    {score || '-'}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] text-amber-600 font-medium italic" title={`Minimaal ${sessMinRequired} van de ${sessTotalMembers} genodigden vereist`}>
+                                    &le; 50%
+                                  </span>
+                                )}
                               </td>
                             );
                           })}
-                          <td className="py-3 px-4 text-center bg-slate-50/20">
-                            <span className="text-xs font-extrabold text-indigo-600 font-mono bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100">
-                              {avgs.overall || '-'}
-                            </span>
+                          <td className="py-2.5 px-1.5 text-center bg-slate-50/30 align-middle">
+                            {hasSessMinSubs ? (
+                              <span className={`inline-block text-xs font-extrabold font-mono px-2 py-0.5 rounded border ${getScoreTextColor(avgs.overall)} ${getScoreBgColor(avgs.overall)}`}>
+                                {avgs.overall || '-'}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-medium text-amber-600 italic">
+                                N/A
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );
@@ -677,29 +764,46 @@ export default function TeamDashboard({
                     {/* Render legacy submissions if they exist */}
                     {hasLegacySubmissions && (() => {
                       const legacySubs = teamSubmissions.filter(sub => !sub.sessionId && !sub.isSkipped);
+                      const legacySkippedCount = teamSubmissions.filter(sub => !sub.sessionId && sub.isSkipped).length;
+                      const legacyTotalMembers = Math.max(0, rawTotalMembers - legacySkippedCount);
+                      const legacyMinRequired = Math.floor(legacyTotalMembers / 2) + 1;
                       const avgs = calculateAverages(legacySubs);
+                      const hasLegacyMinSubs = legacyTotalMembers > 0 ? (legacySubs.length > (legacyTotalMembers / 2)) : false;
+
                       return (
                         <tr className="hover:bg-slate-50/50 text-slate-400">
-                          <td className="py-3 px-4 font-medium italic">
-                            Oudere metingen (Legacysysteem)
+                          <td className="py-2.5 px-2.5 font-medium italic text-[11px] align-middle truncate" title="Oudere metingen (Legacysysteem)">
+                            Oudere metingen (Legacy)
                           </td>
-                          <td className="py-3 px-2 text-center font-mono">
+                          <td className="py-2.5 px-1 text-center font-mono text-xs align-middle" title={`${legacySubs.length} van de ${legacyTotalMembers} genodigden`}>
                             {legacySubs.length}
                           </td>
                           {QUESTIONS.map(q => {
                             const score = avgs.perQuestion[q.id] || 0;
                             return (
-                              <td key={q.id} className="py-3 px-2 text-center font-mono">
-                                <span className="opacity-80">
-                                  {score || '-'}
-                                </span>
+                              <td key={q.id} className="py-2.5 px-0.5 text-center font-mono align-middle">
+                                {hasLegacyMinSubs ? (
+                                  <span className="opacity-80">
+                                    {score || '-'}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] text-amber-600 italic" title={`Minimaal ${legacyMinRequired} van de ${legacyTotalMembers} genodigden vereist`}>
+                                    &le; 50%
+                                  </span>
+                                )}
                               </td>
                             );
                           })}
-                          <td className="py-3 px-4 text-center">
-                            <span className="text-xs font-semibold text-slate-500 font-mono bg-slate-100 px-2 py-0.5 rounded">
-                              {avgs.overall || '-'}
-                            </span>
+                          <td className="py-2.5 px-1.5 text-center align-middle">
+                            {hasLegacyMinSubs ? (
+                              <span className="text-xs font-semibold text-slate-500 font-mono bg-slate-100 px-2 py-0.5 rounded">
+                                {avgs.overall || '-'}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] text-amber-600 italic">
+                                N/A
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );

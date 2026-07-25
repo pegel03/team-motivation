@@ -16,7 +16,8 @@ import {
   saveTeamDoc, 
   loginWithEmailAndRealPassword, 
   logoutUser,
-  deleteUserDoc
+  deleteUserDoc,
+  checkAndRestoreUserAccess
 } from './firestoreService';
 import Navigation from './components/Navigation';
 import LoginForm from './components/LoginForm';
@@ -65,6 +66,13 @@ export default function App() {
     return () => unsubscribeAuth();
   }, []);
 
+  // Redirect to 'survey' tab automatically when the user logs in
+  useEffect(() => {
+    if (activeUser) {
+      setActiveWorkspaceTab('survey');
+    }
+  }, [activeUser]);
+
   // Real-time listener for current user's Global Admin role in '/admins' collection
   useEffect(() => {
     if (!activeUser || !isFirebaseConfigured) {
@@ -104,9 +112,20 @@ export default function App() {
     const userDocRef = doc(db, 'users', normalizedEmail);
     const unsubscribeUserExist = onSnapshot(userDocRef, (snap) => {
       if (!snap.exists()) {
-        console.warn("Active user document was removed from Firestore. Logging out...");
-        logoutUser().catch(console.error);
-        alert("Uw account is verwijderd door de beheerder of u bent verwijderd uit het team. U wordt nu uitgelogd.");
+        // Double check if the user is listed in any team before logging them out
+        checkAndRestoreUserAccess(normalizedEmail).then((restored) => {
+          if (!restored) {
+            console.warn("Active user document was removed from Firestore and user is not in any team. Logging out...");
+            logoutUser().catch(console.error);
+            alert("Uw account is verwijderd door de beheerder of u bent verwijderd uit het team. U wordt nu uitgelogd.");
+          } else {
+            console.log("User document restored dynamically because they are still in a team.");
+          }
+        }).catch((err) => {
+          console.error("Fout bij herstellen gebruikersdocument:", err);
+          logoutUser().catch(console.error);
+          alert("Uw account is verwijderd door de beheerder of u bent verwijderd uit het team. U wordt nu uitgelogd.");
+        });
       }
     }, (err) => {
       console.warn("Fout bij realtime controleren gebruikersstatus:", err);
@@ -466,7 +485,7 @@ export default function App() {
         isGlobalAdmin={isGlobalAdmin}
       />
 
-      <main className="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-grow max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         
         {/* Banner for shared invitation links */}
         {sharedUrlTeam && !activeUser && (
@@ -635,6 +654,7 @@ export default function App() {
                     allSubmissions={submissions}
                     onSubmissionSuccess={setSubmissions}
                     isGlobalAdmin={isGlobalAdmin}
+                    onNavigateToDashboard={() => setActiveWorkspaceTab('dashboard')}
                   />
                 )}
 

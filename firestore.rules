@@ -82,12 +82,8 @@ service cloud.firestore {
       
       allow create: if isSignedIn() 
         && isValidSubmission(incoming()) 
-        && (
-          isGlobalAdmin() || (
-            incoming().userEmail == request.auth.token.email
-            && exists(/databases/$(database)/documents/teams/$(incoming().teamId))
-          )
-        );
+        && incoming().userEmail == request.auth.token.email
+        && exists(/databases/$(database)/documents/teams/$(incoming().teamId));
         
       allow update: if false; // Submissions are immutable
       allow delete: if isSignedIn() && isGlobalAdmin();
