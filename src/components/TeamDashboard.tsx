@@ -4,7 +4,8 @@ import { QUESTIONS, saveTeams } from '../data';
 import { 
   BarChart, Calendar, Award, Star, History, ArrowUpRight, 
   ToggleLeft, ToggleRight, ShieldAlert, AlertCircle, 
-  Clock, CheckCircle2, Play, Radio, Users, Eye, HelpCircle
+  Clock, CheckCircle2, Play, Radio, Users, Eye, HelpCircle,
+  TrendingUp, TrendingDown, Minus
 } from 'lucide-react';
 
 interface TeamDashboardProps {
@@ -54,6 +55,7 @@ export default function TeamDashboard({
     return today.toISOString().split('T')[0];
   });
   const [activeTab, setActiveTab] = useState<'current' | 'history'>('current');
+  const [hoveredTrendIndex, setHoveredTrendIndex] = useState<number | null>(null);
 
   // Synchronise selected session with activeViewSessionId if coupled and not admin
   useEffect(() => {
@@ -272,6 +274,21 @@ export default function TeamDashboard({
   // Fetch all unique sessions options
   const sortedSessions = [...sessions].reverse();
 
+  // Last 5 completed sessions with submissions in chronological order (oldest -> newest)
+  const trendSessions = sessions
+    .filter(s => !s.isActive)
+    .map(s => {
+      const sessSubs = teamSubmissions.filter(sub => sub.sessionId === s.id && !sub.isSkipped);
+      const avgs = calculateAverages(sessSubs);
+      return {
+        session: s,
+        submissionsCount: sessSubs.length,
+        overall: avgs.overall
+      };
+    })
+    .filter(item => item.submissionsCount > 0 && item.overall > 0)
+    .slice(-5);
+
   return (
     <div id="team-dashboard-root" className="max-w-4xl mx-auto space-y-6 font-sans">
       
@@ -488,12 +505,12 @@ export default function TeamDashboard({
                 </div>
               )}
             </div>
-          ) : !hasMinSubmissions ? (
+          ) : (isViewingOpenActiveSession && !hasMinSubmissions) ? (
             <div className="bg-amber-50/60 border border-amber-200 rounded-2xl p-8 text-center space-y-3 max-w-xl mx-auto shadow-sm">
               <Users className="text-amber-600 mx-auto" size={36} />
               <h3 className="font-bold text-slate-800 text-sm">Nog onvoldoende inzendingen ontvangen</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Om de anonimiteit en betrouwbaarheid van de data te waarborgen, worden de resultaten op het team dashboard pas getoond zodra <strong>meer dan de helft</strong> van de teamleden de enquête heeft ingediend.
+                Om de anonimiteit en betrouwbaarheid van de data te waarborgen, worden de resultaten tijdens een actieve sessie pas getoond zodra <strong>meer dan de helft</strong> van de teamleden de enquête heeft ingediend (of zodra de sessie is afgesloten).
               </p>
               <div className="bg-white border border-amber-200 p-3.5 rounded-xl max-w-sm mx-auto text-xs font-semibold text-amber-800 shadow-xs">
                 Inzendingen: <span className="font-mono font-bold">{currentSubmissions.length}</span> van de <span className="font-mono font-bold">{totalMembers}</span> {totalMembers === 1 ? 'genodigde' : 'genodigden'}
@@ -569,6 +586,230 @@ export default function TeamDashboard({
                   </div>
                 </div>
               </div>
+
+              {/* Compact trend chart of Totale Gemiddelde Teamscore over the last 5 completed sessions */}
+              {trendSessions.length > 0 && (() => {
+                const svgW = 640;
+                const svgH = 160;
+                const padLeft = 34;
+                const padRight = 34;
+                const padTop = 26;
+                const padBottom = 28;
+                const plotW = svgW - padLeft - padRight;
+                const plotH = svgH - padTop - padBottom;
+                const innerMargin = 36;
+
+                const getX = (idx: number, total: number) => {
+                  if (total === 1) return padLeft + plotW / 2;
+                  return padLeft + innerMargin + (idx / (total - 1)) * (plotW - innerMargin * 2);
+                };
+
+                const getY = (score: number) => {
+                  const clamped = Math.max(1, Math.min(7, score));
+                  return padTop + ((7 - clamped) / 6) * plotH;
+                };
+
+                const getPointHexColor = (score: number) => {
+                  if (score >= 5.0) return '#059669'; // emerald-600
+                  if (score >= 3.5) return '#d97706'; // amber-600
+                  return '#e11d48'; // rose-600
+                };
+
+                const points = trendSessions.map((item, idx) => ({
+                  ...item,
+                  x: getX(idx, trendSessions.length),
+                  y: getY(item.overall),
+                  color: getPointHexColor(item.overall)
+                }));
+
+                const linePath = points
+                  .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+                  .join(' ');
+
+                const areaPath = points.length > 1
+                  ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padTop + plotH).toFixed(1)} Z`
+                  : '';
+
+                const latest = points[points.length - 1];
+                const previous = points.length >= 2 ? points[points.length - 2] : null;
+                const delta = previous ? parseFloat((latest.overall - previous.overall).toFixed(2)) : null;
+                const hoveredPoint = hoveredTrendIndex !== null ? points[hoveredTrendIndex] : null;
+
+                return (
+                  <div id="team-score-trend-chart" className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-bold text-slate-800 text-xs uppercase tracking-wider">
+                          Verloop Totale Gemiddelde Teamscore
+                        </h3>
+                        <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                          Afgelopen {trendSessions.length} {trendSessions.length === 1 ? 'sessie' : 'sessies'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs">
+                        {hoveredPoint ? (
+                          <span className="text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-0.5 rounded-md font-mono">
+                            {formatSessionDate(hoveredPoint.session.startDate, hoveredPoint.session.endDate)}: <strong className="text-slate-900">{hoveredPoint.overall}</strong> ({hoveredPoint.submissionsCount} inz.)
+                          </span>
+                        ) : delta !== null ? (
+                          <span className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md font-mono ${
+                            delta > 0
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                              : delta < 0
+                                ? 'bg-rose-50 text-rose-700 border border-rose-100'
+                                : 'bg-slate-50 text-slate-600 border border-slate-200'
+                          }`}>
+                            {delta > 0 ? <TrendingUp size={12} /> : delta < 0 ? <TrendingDown size={12} /> : <Minus size={12} />}
+                            <span>{delta > 0 ? `+${delta}` : delta} t.o.v. vorige</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="w-full">
+                      <svg
+                        viewBox={`0 0 ${svgW} ${svgH}`}
+                        className="w-full h-36 sm:h-40 overflow-visible select-none"
+                        role="img"
+                        aria-label="Grafiek van de totale gemiddelde teamscore over de afgelopen 5 sessies"
+                      >
+                        <defs>
+                          <linearGradient id="trendAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#4f46e5" stopOpacity="0.16" />
+                            <stop offset="100%" stopColor="#4f46e5" stopOpacity="0.01" />
+                          </linearGradient>
+                        </defs>
+
+                        {/* Horizontal reference gridlines at 1, 3, 5, 7 */}
+                        {[1, 3, 5, 7].map((tick) => {
+                          const y = getY(tick);
+                          return (
+                            <g key={tick}>
+                              <line
+                                x1={padLeft}
+                                y1={y}
+                                x2={svgW - padRight}
+                                y2={y}
+                                stroke={tick === 5 ? '#cbd5e1' : '#e2e8f0'}
+                                strokeWidth="1"
+                                strokeDasharray={tick === 1 ? undefined : '4 4'}
+                              />
+                              <text
+                                x={padLeft - 8}
+                                y={y + 3.5}
+                                textAnchor="end"
+                                className="fill-slate-400 text-[10px] font-mono font-semibold"
+                              >
+                                {tick}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        {/* Subtle area fill */}
+                        {areaPath && (
+                          <path d={areaPath} fill="url(#trendAreaGradient)" />
+                        )}
+
+                        {/* Trend line */}
+                        {points.length > 1 && (
+                          <path
+                            d={linePath}
+                            fill="none"
+                            stroke="#4f46e5"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        )}
+
+                        {/* Data points & labels */}
+                        {points.map((pt, idx) => {
+                          const isSelected = pt.session.id === selectedSessionId;
+                          const isHovered = hoveredTrendIndex === idx;
+                          return (
+                            <g
+                              key={pt.session.id}
+                              className="cursor-pointer"
+                              onMouseEnter={() => setHoveredTrendIndex(idx)}
+                              onMouseLeave={() => setHoveredTrendIndex(null)}
+                              onClick={() => handleSelectSessionManually(pt.session.id)}
+                            >
+                              {/* Invisible wider hit area */}
+                              <rect
+                                x={pt.x - 28}
+                                y={padTop - 16}
+                                width={56}
+                                height={plotH + 38}
+                                fill="transparent"
+                              />
+
+                              {/* Vertical guide on hover or selected */}
+                              {(isHovered || isSelected) && (
+                                <line
+                                  x1={pt.x}
+                                  y1={pt.y}
+                                  x2={pt.x}
+                                  y2={padTop + plotH}
+                                  stroke={isSelected ? '#4f46e5' : '#94a3b8'}
+                                  strokeWidth="1"
+                                  strokeDasharray="3 3"
+                                  opacity="0.7"
+                                />
+                              )}
+
+                              {/* Selection/hover outer ring */}
+                              {(isSelected || isHovered) && (
+                                <circle
+                                  cx={pt.x}
+                                  cy={pt.y}
+                                  r={9}
+                                  fill={pt.color}
+                                  opacity="0.18"
+                                />
+                              )}
+
+                              {/* Data point dot */}
+                              <circle
+                                cx={pt.x}
+                                cy={pt.y}
+                                r={isHovered || isSelected ? 5.5 : 4.5}
+                                fill={pt.color}
+                                stroke="#ffffff"
+                                strokeWidth="2"
+                              />
+
+                              {/* Score label above dot */}
+                              <text
+                                x={pt.x}
+                                y={pt.y - 10}
+                                textAnchor="middle"
+                                fill={pt.color}
+                                className="text-[11px] font-mono font-extrabold"
+                              >
+                                {pt.overall}
+                              </text>
+
+                              {/* Session date label on X-axis */}
+                              <text
+                                x={pt.x}
+                                y={padTop + plotH + 17}
+                                textAnchor="middle"
+                                className={`text-[10px] font-mono ${
+                                  isSelected ? 'fill-indigo-700 font-bold' : 'fill-slate-500 font-medium'
+                                }`}
+                              >
+                                {pt.session.startDate}
+                              </text>
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Detailed questions list */}
               <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
@@ -718,9 +959,7 @@ export default function TeamDashboard({
                       const sessSubs = teamSubmissions.filter(sub => sub.sessionId === s.id && !sub.isSkipped);
                       const sessSkippedCount = teamSubmissions.filter(sub => sub.sessionId === s.id && sub.isSkipped).length;
                       const sessTotalMembers = Math.max(0, rawTotalMembers - sessSkippedCount);
-                      const sessMinRequired = Math.floor(sessTotalMembers / 2) + 1;
                       const avgs = calculateAverages(sessSubs);
-                      const hasSessMinSubs = sessTotalMembers > 0 ? (sessSubs.length > (sessTotalMembers / 2)) : false;
                       
                       return (
                         <tr key={s.id} className="hover:bg-slate-50/50">
@@ -734,27 +973,23 @@ export default function TeamDashboard({
                             const score = avgs.perQuestion[q.id] || 0;
                             return (
                               <td key={q.id} className="py-2.5 px-0.5 text-center font-mono align-middle">
-                                {hasSessMinSubs ? (
+                                {score > 0 ? (
                                   <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${getScoreTextColor(score)} ${getScoreBgColor(score)}`}>
-                                    {score || '-'}
+                                    {score}
                                   </span>
                                 ) : (
-                                  <span className="text-[10px] text-amber-600 font-medium italic" title={`Minimaal ${sessMinRequired} van de ${sessTotalMembers} genodigden vereist`}>
-                                    &le; 50%
-                                  </span>
+                                  <span className="text-slate-400 text-[10px]">-</span>
                                 )}
                               </td>
                             );
                           })}
                           <td className="py-2.5 px-1.5 text-center bg-slate-50/30 align-middle">
-                            {hasSessMinSubs ? (
+                            {avgs.overall > 0 ? (
                               <span className={`inline-block text-xs font-extrabold font-mono px-2 py-0.5 rounded border ${getScoreTextColor(avgs.overall)} ${getScoreBgColor(avgs.overall)}`}>
-                                {avgs.overall || '-'}
+                                {avgs.overall}
                               </span>
                             ) : (
-                              <span className="text-[10px] font-medium text-amber-600 italic">
-                                N/A
-                              </span>
+                              <span className="text-slate-400 text-xs font-mono">-</span>
                             )}
                           </td>
                         </tr>
@@ -766,9 +1001,7 @@ export default function TeamDashboard({
                       const legacySubs = teamSubmissions.filter(sub => !sub.sessionId && !sub.isSkipped);
                       const legacySkippedCount = teamSubmissions.filter(sub => !sub.sessionId && sub.isSkipped).length;
                       const legacyTotalMembers = Math.max(0, rawTotalMembers - legacySkippedCount);
-                      const legacyMinRequired = Math.floor(legacyTotalMembers / 2) + 1;
                       const avgs = calculateAverages(legacySubs);
-                      const hasLegacyMinSubs = legacyTotalMembers > 0 ? (legacySubs.length > (legacyTotalMembers / 2)) : false;
 
                       return (
                         <tr className="hover:bg-slate-50/50 text-slate-400">
@@ -782,28 +1015,16 @@ export default function TeamDashboard({
                             const score = avgs.perQuestion[q.id] || 0;
                             return (
                               <td key={q.id} className="py-2.5 px-0.5 text-center font-mono align-middle">
-                                {hasLegacyMinSubs ? (
-                                  <span className="opacity-80">
-                                    {score || '-'}
-                                  </span>
-                                ) : (
-                                  <span className="text-[10px] text-amber-600 italic" title={`Minimaal ${legacyMinRequired} van de ${legacyTotalMembers} genodigden vereist`}>
-                                    &le; 50%
-                                  </span>
-                                )}
+                                <span className="opacity-80">
+                                  {score || '-'}
+                                </span>
                               </td>
                             );
                           })}
                           <td className="py-2.5 px-1.5 text-center align-middle">
-                            {hasLegacyMinSubs ? (
-                              <span className="text-xs font-semibold text-slate-500 font-mono bg-slate-100 px-2 py-0.5 rounded">
-                                {avgs.overall || '-'}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] text-amber-600 italic">
-                                N/A
-                              </span>
-                            )}
+                            <span className="text-xs font-semibold text-slate-500 font-mono bg-slate-100 px-2 py-0.5 rounded">
+                              {avgs.overall || '-'}
+                            </span>
                           </td>
                         </tr>
                       );
